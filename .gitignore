@@ -1,0 +1,8 @@
+.DS_Store
+work/
+output/
+# 你自己的图默认不提交，免得把照片传上网
+assets/*
+!assets/说明.txt
+inbox/*
+!inbox/说明.txt

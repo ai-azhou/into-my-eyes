@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>点一下眼睛和落点</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#20262c;color:#eef1f3;font:17px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;display:grid;grid-template-columns:1fr 360px;height:100vh}
+#stage{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:12px}#pic{max-width:100%;max-height:calc(100vh - 24px);cursor:crosshair;background:#59646f;display:block}
+#lens{position:absolute;width:230px;height:230px;border:2px solid #fff;pointer-events:none;display:none;box-shadow:0 4px 18px #0008}
+aside{padding:26px 24px;background:#2a3138;overflow:auto}h1{font-size:21px;margin:0 0 14px}ol{padding:0;margin:0 0 20px;list-style:none}li{padding:9px 12px;border-left:4px solid #49525b;margin:5px 0;color:#aeb6bd}li.on{border-color:#ffd35a;color:#fff;background:#363e46}li.ok{border-color:#58d68d;color:#d7f5e3}
+button{font:inherit;padding:10px 16px;border:0;background:#4a545e;color:#fff;cursor:pointer;margin:0 8px 8px 0}button.main{background:#ffd35a;color:#222;font-weight:600}button:disabled{opacity:.4;cursor:default}#msg{min-height:52px;color:#ffd9a0}
+</style>
+<div id="stage"><canvas id="pic"></canvas><canvas id="lens" width="460" height="460"></canvas></div>
+<aside><h1>照着点，点错了就点「退一步」</h1><ol id="steps"></ol><p id="msg"></p><button id="undo">退一步</button><button id="skip">这一步跳过</button><br><button class="main" id="save" disabled>存好，回去继续</button></aside>
+<script type="module">
+const base=new URL('../..',location.href).href.replace(/\/$/,''),q=new URLSearchParams(location.search),img=new Image();img.src=`${base}/assets/${encodeURIComponent(q.get('file'))}`;await img.decode();
+const STEPS=[['eye','点镜头要飞进去的那只眼睛：瞳孔正中间'],['iris','点这只眼睛虹膜（有颜色的那圈）的最外边，左边或右边都行'],['other','点另一只眼睛：瞳孔正中间','没有另一只眼睛就跳过'],['landing','点最后从哪里飞出来：一颗星、一个亮点、眼睛里的高光都行'],['top','点上眼皮压在虹膜上的那条边，正对瞳孔上方','看不清就跳过，会自动量'],['bottom','点下眼皮的边，正对瞳孔下方','看不清就跳过，会自动量']];
+const c=document.getElementById('pic'),x=c.getContext('2d'),L=document.getElementById('lens'),lx=L.getContext('2d'),pts={};let at=0;const K=Math.min(1,2200/Math.max(img.width,img.height));c.width=img.width*K;c.height=img.height*K;
+const el=(id)=>document.getElementById(id);
+function draw(){x.fillStyle='#59646f';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);x.lineWidth=Math.max(2,c.width/500);const dot=(p,col)=>{x.strokeStyle=col;const r=c.width/90;x.beginPath();x.moveTo(p[0]*K-r,p[1]*K);x.lineTo(p[0]*K+r,p[1]*K);x.moveTo(p[0]*K,p[1]*K-r);x.lineTo(p[0]*K,p[1]*K+r);x.stroke()};
+ const R=pts.eye&&pts.iris?Math.hypot(pts.iris[0]-pts.eye[0],pts.iris[1]-pts.eye[1]):0;for(const k of['eye','other'])if(pts[k]){dot(pts[k],'#58d68d');if(R){x.beginPath();x.arc(pts[k][0]*K,pts[k][1]*K,R*K,0,7);x.stroke()}}if(pts.landing)dot(pts.landing,'#ffd35a');for(const k of['top','bottom'])if(pts[k])dot(pts[k],'#ff9d5d');
+ el('steps').innerHTML=STEPS.map((s,i)=>`<li class="${i===at?'on':pts[s[0]]?'ok':''}">${i+1}. ${s[1]}${s[2]?`<br><small>${s[2]}</small>`:''}</li>`).join('');el('skip').disabled=!STEPS[at]?.[2];el('undo').disabled=!at;el('save').disabled=!(pts.eye&&pts.iris&&pts.landing)}
+const pos=(e)=>{const b=c.getBoundingClientRect();return[(e.clientX-b.left)/b.width*img.width,(e.clientY-b.top)/b.height*img.height]};
+c.addEventListener('click',(e)=>{if(at>=STEPS.length)return;const k=STEPS[at][0],p=pos(e);if(k==='iris'&&Math.hypot(p[0]-pts.eye[0],p[1]-pts.eye[1])<3){el('msg').textContent='这一步要点虹膜的外边，别点中间';return}pts[k]=p.map((v)=>Math.round(v*10)/10);at++;el('msg').textContent=at===4?'够用了，可以直接存。后面两步点了更准。':'';draw()});
+c.addEventListener('mousemove',(e)=>{const p=pos(e),z=Math.max(30,img.width/26);L.style.display='block';const s=el('stage').getBoundingClientRect();let X=e.clientX-s.left+26,Y=e.clientY-s.top+26;if(X+240>s.width)X-=290;if(Y+240>s.height)Y-=290;L.style.left=X+'px';L.style.top=Y+'px';lx.fillStyle='#59646f';lx.fillRect(0,0,460,460);lx.drawImage(img,p[0]-z,p[1]-z,2*z,2*z,0,0,460,460);lx.strokeStyle='#ffd35a';lx.lineWidth=2;lx.beginPath();lx.moveTo(230,180);lx.lineTo(230,280);lx.moveTo(180,230);lx.lineTo(280,230);lx.stroke()});
+c.addEventListener('mouseleave',()=>{L.style.display='none'});
+el('undo').onclick=()=>{if(at>0){at--;delete pts[STEPS[at][0]];draw()}};el('skip').onclick=()=>{at++;draw()};
+el('save').onclick=async()=>{const r=await fetch(`${base}/api/mark`,{method:'POST',body:JSON.stringify(pts)}),j=await r.json();el('msg').textContent=j.ok?'存好了，可以关掉这个页面，回到终端或者 Agent 那边继续。':`没存上：${j.msg}`;if(j.ok){el('save').disabled=true;document.title='存好了'}};draw();document.title='点一下眼睛和落点 · 准备好了';window.ready=true;
+</script></html>

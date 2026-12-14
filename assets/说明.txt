@@ -1,0 +1,1 @@
+把主角图和各层的图放在这里，文件名写成图层名，例如 master.png、head.png。图层名看 docs/layers.md。
